@@ -1,0 +1,1100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Workshop Attendance Checker</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap');
+
+  :root {
+    --bg: #0a0a0f;
+    --surface: #111118;
+    --surface2: #1a1a24;
+    --border: #2a2a3a;
+    --accent: #ff6b35;
+    --accent2: #ffd166;
+    --green: #06d6a0;
+    --red: #ef476f;
+    --text: #e8e8f0;
+    --muted: #6b6b8a;
+    --font-head: 'Syne', sans-serif;
+    --font-mono: 'JetBrains Mono', monospace;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-mono);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Grid background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: 
+      linear-gradient(rgba(255,107,53,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,107,53,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container {
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 40px 24px;
+    position: relative;
+    z-index: 1;
+  }
+
+  header {
+    margin-bottom: 48px;
+  }
+
+  .badge {
+    display: inline-block;
+    font-size: 10px;
+    font-weight: 500;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--accent);
+    border: 1px solid var(--accent);
+    padding: 4px 12px;
+    margin-bottom: 16px;
+    border-radius: 2px;
+  }
+
+  h1 {
+    font-family: var(--font-head);
+    font-size: clamp(28px, 4vw, 48px);
+    font-weight: 800;
+    line-height: 1.1;
+    color: var(--text);
+  }
+
+  h1 span { color: var(--accent); }
+
+  .subtitle {
+    margin-top: 8px;
+    color: var(--muted);
+    font-size: 13px;
+    letter-spacing: 0.05em;
+  }
+
+  /* Upload zone */
+  .upload-zone {
+    border: 1.5px dashed var(--border);
+    border-radius: 8px;
+    padding: 48px 32px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.2s;
+    background: var(--surface);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .upload-zone::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse at center, rgba(255,107,53,0.05) 0%, transparent 70%);
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+
+  .upload-zone:hover, .upload-zone.drag-over {
+    border-color: var(--accent);
+    background: var(--surface2);
+  }
+
+  .upload-zone:hover::before, .upload-zone.drag-over::before { opacity: 1; }
+
+  .upload-icon {
+    font-size: 40px;
+    margin-bottom: 16px;
+    display: block;
+  }
+
+  .upload-zone h3 {
+    font-family: var(--font-head);
+    font-size: 18px;
+    font-weight: 700;
+    margin-bottom: 8px;
+  }
+
+  .upload-zone p {
+    color: var(--muted);
+    font-size: 12px;
+    letter-spacing: 0.05em;
+  }
+
+  .upload-zone input { display: none; }
+
+  /* Config panel */
+  .config-panel {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-top: 24px;
+  }
+
+  .config-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 20px;
+  }
+
+  .config-card label {
+    display: block;
+    font-size: 10px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 8px;
+  }
+
+  .config-card select, .config-card input[type=text] {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 8px 12px;
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+
+  .config-card select:focus, .config-card input:focus { border-color: var(--accent); }
+  .config-card select option { background: var(--surface2); }
+
+  /* Checkpoint config */
+  .checkpoint-config {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 20px;
+    margin-top: 16px;
+  }
+
+  .checkpoint-config label {
+    display: block;
+    font-size: 10px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 12px;
+  }
+
+  .checkpoint-row {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+
+  .checkpoint-row input[type=time] {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 8px 12px;
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    outline: none;
+  }
+
+  .checkpoint-row input[type=time]:focus { border-color: var(--accent); }
+
+  .arrow { color: var(--muted); font-size: 14px; }
+
+  .interval-select {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 8px 12px;
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    outline: none;
+  }
+
+  /* Buttons */
+  .btn {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    padding: 12px 24px;
+    border-radius: 4px;
+    border: none;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .btn-primary {
+    background: var(--accent);
+    color: #000;
+  }
+
+  .btn-primary:hover { background: #ff8c5a; transform: translateY(-1px); }
+  .btn-primary:disabled { background: var(--border); color: var(--muted); cursor: not-allowed; transform: none; }
+
+  .btn-secondary {
+    background: transparent;
+    color: var(--green);
+    border: 1px solid var(--green);
+  }
+
+  .btn-secondary:hover { background: rgba(6,214,160,0.1); }
+
+  .actions {
+    display: flex;
+    gap: 12px;
+    margin-top: 24px;
+    flex-wrap: wrap;
+  }
+
+  /* Status */
+  .status-bar {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 12px 16px;
+    margin-top: 16px;
+    font-size: 12px;
+    color: var(--muted);
+    display: none;
+  }
+
+  .status-bar.visible { display: block; }
+  .status-bar .ok { color: var(--green); }
+  .status-bar .warn { color: var(--accent2); }
+
+  /* Stats row */
+  .stats-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 12px;
+    margin-top: 24px;
+  }
+
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px;
+    text-align: center;
+  }
+
+  .stat-card .val {
+    font-family: var(--font-head);
+    font-size: 28px;
+    font-weight: 800;
+    color: var(--accent);
+  }
+
+  .stat-card .lbl {
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-top: 4px;
+  }
+
+  /* Results table */
+  .results-section {
+    margin-top: 40px;
+    display: none;
+  }
+
+  .results-section.visible { display: block; }
+
+  .section-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 16px;
+    flex-wrap: gap;
+    gap: 12px;
+  }
+
+  .section-title {
+    font-family: var(--font-head);
+    font-size: 18px;
+    font-weight: 700;
+  }
+
+  .section-title span { color: var(--accent); }
+
+  .table-wrapper {
+    overflow-x: auto;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 11px;
+  }
+
+  thead th {
+    background: var(--surface2);
+    padding: 10px 14px;
+    text-align: left;
+    font-size: 9px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--muted);
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+    position: sticky;
+    top: 0;
+    z-index: 2;
+  }
+
+  thead th.checkpoint-col {
+    color: var(--accent2);
+    text-align: center;
+    font-size: 9px;
+    writing-mode: vertical-rl;
+    transform: rotate(180deg);
+    padding: 12px 6px;
+    min-width: 32px;
+  }
+
+  tbody tr {
+    border-bottom: 1px solid rgba(42,42,58,0.5);
+    transition: background 0.15s;
+  }
+
+  tbody tr:hover { background: var(--surface2); }
+  tbody tr:last-child { border-bottom: none; }
+
+  tbody td {
+    padding: 10px 14px;
+    white-space: nowrap;
+    color: var(--text);
+  }
+
+  tbody td.checkpoint-cell {
+    text-align: center;
+    padding: 6px;
+  }
+
+  .dot-yes {
+    display: inline-block;
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    background: var(--green);
+    box-shadow: 0 0 6px rgba(6,214,160,0.6);
+  }
+
+  .dot-no {
+    display: inline-block;
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    background: var(--border);
+  }
+
+  .dot-na {
+    display: inline-block;
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    background: var(--muted);
+    opacity: 0.4;
+  }
+
+  .pct-bar {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+  }
+
+  .pct-track {
+    width: 60px;
+    height: 4px;
+    background: var(--border);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+
+  .pct-fill {
+    height: 100%;
+    background: var(--green);
+    border-radius: 2px;
+    transition: width 0.5s;
+  }
+
+  .pct-fill.low { background: var(--red); }
+  .pct-fill.mid { background: var(--accent2); }
+
+  .no-match-badge {
+    font-size: 9px;
+    color: var(--red);
+    letter-spacing: 0.05em;
+  }
+
+  /* Loading overlay */
+  .loading {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(10,10,15,0.85);
+    z-index: 100;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .loading.visible { display: flex; }
+
+  .spinner {
+    width: 40px; height: 40px;
+    border: 2px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .loading p {
+    font-size: 12px;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+  }
+
+  /* Legend */
+  .legend {
+    display: flex;
+    gap: 20px;
+    font-size: 11px;
+    color: var(--muted);
+    margin-bottom: 12px;
+    flex-wrap: wrap;
+  }
+
+  .legend-item { display: flex; align-items: center; gap: 6px; }
+
+  /* Filter */
+  .filter-bar {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+  .filter-bar input {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 8px 12px;
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    outline: none;
+    width: 240px;
+  }
+
+  .filter-bar input:focus { border-color: var(--accent); }
+
+  .filter-btn {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    padding: 8px 14px;
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    color: var(--muted);
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .filter-btn:hover, .filter-btn.active {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  @media (max-width: 768px) {
+    .config-panel { grid-template-columns: 1fr; }
+    .checkpoint-row { flex-direction: column; align-items: flex-start; }
+  }
+</style>
+</head>
+<body>
+
+<div class="loading" id="loading">
+  <div class="spinner"></div>
+  <p>PROCESSING DATA...</p>
+</div>
+
+<div class="container">
+  <header>
+    <div class="badge">Be10X · Workshop Tools</div>
+    <h1>Attendance <span>Checker</span></h1>
+    <p class="subtitle">Upload Zoom + Leads report → get per-checkpoint attendance for every lead</p>
+  </header>
+
+  <!-- Upload -->
+  <div class="upload-zone" id="dropZone" onclick="document.getElementById('fileInput').click()">
+    <span class="upload-icon">📊</span>
+    <h3>Drop your Excel file here</h3>
+    <p>Single sheet with Zoom attendees + Leads columns · .xlsx / .xls supported</p>
+    <input type="file" id="fileInput" accept=".xlsx,.xls">
+  </div>
+
+  <div class="status-bar" id="statusBar"></div>
+
+  <!-- Column config -->
+  <div class="config-panel" id="configPanel" style="display:none">
+    <div class="config-card">
+      <label>Lead Email Column</label>
+      <select id="colLeadEmail"></select>
+    </div>
+    <div class="config-card">
+      <label>Lead Phone Column</label>
+      <select id="colLeadPhone"></select>
+    </div>
+    <div class="config-card">
+      <label>Attendee Email Column</label>
+      <select id="colAttEmail"></select>
+    </div>
+    <div class="config-card">
+      <label>Attendee Phone Column</label>
+      <select id="colAttPhone"></select>
+    </div>
+    <div class="config-card">
+      <label>Join Time Column</label>
+      <select id="colJoin"></select>
+    </div>
+    <div class="config-card">
+      <label>Leave Time Column</label>
+      <select id="colLeave"></select>
+    </div>
+    <div class="config-card" style="grid-column: span 2">
+      <label>Workshop Date (DD-MM-YYYY)</label>
+      <input type="text" id="workshopDate" placeholder="05-10-2026">
+    </div>
+  </div>
+
+  <!-- Checkpoint config -->
+  <div class="checkpoint-config" id="checkpointConfig" style="display:none">
+    <label>Checkpoint Range & Interval</label>
+    <div class="checkpoint-row">
+      <input type="time" id="startTime" value="10:55">
+      <span class="arrow">→</span>
+      <input type="time" id="endTime" value="15:00">
+      <span class="arrow">every</span>
+      <select class="interval-select" id="interval">
+        <option value="5">5 min</option>
+        <option value="10">10 min</option>
+        <option value="15">15 min</option>
+        <option value="30">30 min</option>
+        <option value="60">60 min</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- Actions -->
+  <div class="actions" id="actionsBar" style="display:none">
+    <button class="btn btn-primary" id="runBtn" onclick="runAnalysis()">⚡ Run Analysis</button>
+    <button class="btn btn-secondary" id="exportBtn" onclick="exportCSV()" style="display:none">↓ Export CSV</button>
+  </div>
+
+  <!-- Stats -->
+  <div class="stats-row" id="statsRow" style="display:none">
+    <div class="stat-card"><div class="val" id="statLeads">0</div><div class="lbl">Total Leads</div></div>
+    <div class="stat-card"><div class="val" id="statMatched">0</div><div class="lbl">Matched</div></div>
+    <div class="stat-card"><div class="val" id="statUnmatched">0</div><div class="lbl">No Match</div></div>
+    <div class="stat-card"><div class="val" id="statCheckpoints">0</div><div class="lbl">Checkpoints</div></div>
+    <div class="stat-card"><div class="val" id="statAvgPct">0%</div><div class="lbl">Avg Attendance</div></div>
+  </div>
+
+  <!-- Results -->
+  <div class="results-section" id="resultsSection">
+    <div class="section-header">
+      <div class="section-title">Results <span id="resultCount"></span></div>
+    </div>
+
+    <div class="filter-bar">
+      <input type="text" id="searchInput" placeholder="Search email or phone..." oninput="filterTable()">
+      <button class="filter-btn" id="filterAll" onclick="setFilter('all')" >All</button>
+      <button class="filter-btn" id="filterMatched" onclick="setFilter('matched')">Matched</button>
+      <button class="filter-btn" id="filterUnmatched" onclick="setFilter('unmatched')">No Match</button>
+    </div>
+
+    <div class="legend">
+      <div class="legend-item"><span class="dot-yes"></span> Present</div>
+      <div class="legend-item"><span class="dot-no"></span> Absent</div>
+      <div class="legend-item"><span class="dot-na"></span> No match found</div>
+    </div>
+
+    <div class="table-wrapper">
+      <table id="resultsTable">
+        <thead id="tableHead"></thead>
+        <tbody id="tableBody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+let workbook = null;
+let sheetData = [];
+let headers = [];
+let resultData = [];
+let checkpoints = [];
+let activeFilter = 'all';
+let searchTerm = '';
+
+// ── File upload ──────────────────────────────────────────────────
+const dropZone = document.getElementById('dropZone');
+const fileInput = document.getElementById('fileInput');
+
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+dropZone.addEventListener('drop', e => { e.preventDefault(); dropZone.classList.remove('drag-over'); handleFile(e.dataTransfer.files[0]); });
+fileInput.addEventListener('change', e => handleFile(e.target.files[0]));
+
+function handleFile(file) {
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    workbook = XLSX.read(new Uint8Array(e.target.result), { type: 'array', cellDates: true });
+    const sheet = workbook.Sheets[workbook.SheetNames[0]];
+    sheetData = XLSX.utils.sheet_to_json(sheet, { defval: '' });
+    headers = sheetData.length ? Object.keys(sheetData[0]) : [];
+    showStatus(`<span class="ok">✓ Loaded</span> ${file.name} — ${sheetData.length} rows, ${headers.length} columns`);
+    populateSelects();
+    autoDetectColumns();
+    document.getElementById('configPanel').style.display = 'grid';
+    document.getElementById('checkpointConfig').style.display = 'block';
+    document.getElementById('actionsBar').style.display = 'flex';
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function showStatus(html) {
+  const bar = document.getElementById('statusBar');
+  bar.innerHTML = html;
+  bar.classList.add('visible');
+}
+
+function populateSelects() {
+  const ids = ['colLeadEmail','colLeadPhone','colAttEmail','colAttPhone','colJoin','colLeave'];
+  ids.forEach(id => {
+    const sel = document.getElementById(id);
+    sel.innerHTML = '<option value="">-- select --</option>' + headers.map(h => `<option value="${h}">${h}</option>`).join('');
+  });
+}
+
+function autoDetectColumns() {
+  const lower = h => h.toLowerCase();
+  const lh = headers.map(h => lower(h));
+
+  // Lead columns — exact "leads email" / "leads phone" priority
+  const leadEmail = headers[lh.findIndex(h => h === 'leads email' || h === 'lead email')] ||
+                    headers[lh.findIndex(h => h.includes('leads email') || h.includes('lead email'))] || '';
+  const leadPhone = headers[lh.findIndex(h => h === 'leads phone' || h === 'lead phone')] ||
+                    headers[lh.findIndex(h => h.includes('leads phone') || h.includes('lead phone'))] || '';
+
+  // Attendee columns — plain "Email" and "Phone" (not the leads cols)
+  const attEmail = headers.find(h => lower(h).includes('email') && h !== leadEmail) || '';
+  const attPhone = headers.find(h => lower(h).includes('phone') && h !== leadPhone) || '';
+
+  // Join/Leave time
+  const join  = headers[lh.findIndex(h => h === 'join time')] ||
+                headers[lh.findIndex(h => h.includes('join time'))] || '';
+  const leave = headers[lh.findIndex(h => h === 'leave time')] ||
+                headers[lh.findIndex(h => h.includes('leave time'))] || '';
+
+  if (leadEmail) document.getElementById('colLeadEmail').value = leadEmail;
+  if (leadPhone) document.getElementById('colLeadPhone').value = leadPhone;
+  if (attEmail)  document.getElementById('colAttEmail').value  = attEmail;
+  if (attPhone)  document.getElementById('colAttPhone').value  = attPhone;
+  if (join)      document.getElementById('colJoin').value      = join;
+  if (leave)     document.getElementById('colLeave').value     = leave;
+
+  // Log detected mapping so user can verify
+  console.log('Auto-detected columns:', { leadEmail, leadPhone, attEmail, attPhone, join, leave });
+
+  // Try to detect date from data
+  if (sheetData.length > 1) {
+    const joinVal = sheetData[1][join];
+    if (joinVal instanceof Date) {
+      const d = joinVal;
+      document.getElementById('workshopDate').value =
+        `${String(d.getDate()).padStart(2,'0')}-${String(d.getMonth()+1).padStart(2,'0')}-${d.getFullYear()}`;
+    } else if (typeof joinVal === 'string' && joinVal.includes('-')) {
+      const parts = joinVal.split(' ')[0].split('-');
+      if (parts.length === 3) document.getElementById('workshopDate').value = joinVal.split(' ')[0];
+    }
+  }
+}
+
+// ── Phone normalizer ─────────────────────────────────────────────
+function normalizePhone(raw) {
+  if (!raw) return '';
+  let s = String(raw).replace(/[\s\-().+]/g, '');
+  // Remove leading country code 91 if 12 digits
+  if (s.length === 12 && s.startsWith('91')) s = s.slice(2);
+  if (s.length === 11 && s.startsWith('0')) s = s.slice(1);
+  return s.slice(-10); // last 10 digits
+}
+
+function normalizeEmail(raw) {
+  return String(raw || '').trim().toLowerCase();
+}
+
+// ── DateTime helpers ─────────────────────────────────────────────
+function parseWorkshopDate(str) {
+  // DD-MM-YYYY or DD/MM/YYYY
+  const parts = str.split(/[-\/]/);
+  if (parts.length !== 3) return null;
+  return new Date(+parts[2], +parts[1]-1, +parts[0]);
+}
+
+function toDatetime(val, baseDate) {
+  if (!val) return null;
+  if (val instanceof Date) return val;
+  if (typeof val === 'number') {
+    // Excel serial
+    return new Date((val - 25569) * 86400000);
+  }
+  if (typeof val === 'string') {
+    // "05-10-2026 10:51" or "05/10/2026 10:51"
+    const parts = val.trim().split(' ');
+    if (parts.length >= 2) {
+      const [d,m,y] = parts[0].split(/[-\/]/);
+      const [hh,mm,ss='00'] = parts[1].split(':');
+      return new Date(+y, +m-1, +d, +hh, +mm, +ss);
+    }
+    // Just time "10:51"
+    if (/^\d{1,2}:\d{2}/.test(val) && baseDate) {
+      const [hh,mm,ss='00'] = val.split(':');
+      return new Date(baseDate.getFullYear(), baseDate.getMonth(), baseDate.getDate(), +hh, +mm, +ss);
+    }
+  }
+  return null;
+}
+
+function generateCheckpoints(startStr, endStr, intervalMin) {
+  const [sh,sm] = startStr.split(':').map(Number);
+  const [eh,em] = endStr.split(':').map(Number);
+  const points = [];
+  let mins = sh*60+sm;
+  const endMins = eh*60+em;
+  while (mins <= endMins) {
+    const h = Math.floor(mins/60);
+    const m = mins%60;
+    const label = `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}`;
+    const ampm = h < 12 ? 'AM' : 'PM';
+    const h12 = h === 0 ? 12 : h > 12 ? h-12 : h;
+    const display = `${h12}:${String(m).padStart(2,'0')} ${ampm}`;
+    points.push({ label, display, h, m });
+    mins += intervalMin;
+  }
+  return points;
+}
+
+// ── Main analysis ─────────────────────────────────────────────────
+function updateLoadingMsg(msg) {
+  document.querySelector('#loading p').textContent = msg;
+}
+
+function yieldToUI() {
+  return new Promise(resolve => setTimeout(resolve, 0));
+}
+
+async function runAnalysis() {
+  const colLE = document.getElementById('colLeadEmail').value;
+  const colLP = document.getElementById('colLeadPhone').value;
+  const colAE = document.getElementById('colAttEmail').value;
+  const colAP = document.getElementById('colAttPhone').value;
+  const colJ  = document.getElementById('colJoin').value;
+  const colL  = document.getElementById('colLeave').value;
+  const dateStr = document.getElementById('workshopDate').value;
+  const startStr = document.getElementById('startTime').value;
+  const endStr   = document.getElementById('endTime').value;
+  const interval = parseInt(document.getElementById('interval').value);
+
+  if (!colJ || !colL || !dateStr) {
+    showStatus('<span class="warn">⚠ Please select Join Time, Leave Time columns and enter Workshop Date</span>');
+    return;
+  }
+
+  document.getElementById('loading').classList.add('visible');
+  await yieldToUI();
+
+  try {
+    const baseDate = parseWorkshopDate(dateStr);
+    checkpoints = generateCheckpoints(startStr, endStr, interval);
+
+    // ── Step 1: Parse attendees ──────────────────────────────────
+    updateLoadingMsg(`Parsing ${sheetData.length} attendee rows...`);
+    await yieldToUI();
+
+    const attendees = [];
+    for (let i = 0; i < sheetData.length; i++) {
+      const row = sheetData[i];
+      const join  = toDatetime(row[colJ], baseDate);
+      const leave = toDatetime(row[colL], baseDate);
+      if (join && leave) {
+        attendees.push({
+          email: normalizeEmail(row[colAE]),
+          phone: normalizePhone(row[colAP]),
+          joinMs:  join.getTime(),
+          leaveMs: leave.getTime(),
+        });
+      }
+      if (i % 2000 === 0) await yieldToUI();
+    }
+
+    // ── Step 2: Build presence sets per checkpoint ───────────────
+    updateLoadingMsg(`Building ${checkpoints.length} checkpoint sets...`);
+    await yieldToUI();
+
+    // Convert checkpoint times to ms timestamps once
+    const cpTimestamps = checkpoints.map(cp =>
+      new Date(baseDate.getFullYear(), baseDate.getMonth(), baseDate.getDate(), cp.h, cp.m, 0).getTime()
+    );
+
+    // For each attendee, mark which checkpoints they cover
+    // Attendee covers checkpoint if joinMs <= cpMs <= leaveMs
+    const cpEmailSets = checkpoints.map(() => new Set());
+    const cpPhoneSets = checkpoints.map(() => new Set());
+
+    for (let ai = 0; ai < attendees.length; ai++) {
+      const a = attendees[ai];
+      for (let ci = 0; ci < cpTimestamps.length; ci++) {
+        const cpMs = cpTimestamps[ci];
+        if (a.joinMs <= cpMs && a.leaveMs >= cpMs) {
+          if (a.email) cpEmailSets[ci].add(a.email);
+          if (a.phone) cpPhoneSets[ci].add(a.phone);
+        }
+      }
+      if (ai % 1000 === 0) await yieldToUI();
+    }
+
+    // All attendee emails/phones for "hasMatch" check
+    const allEmails = new Set(attendees.map(a => a.email).filter(Boolean));
+    const allPhones = new Set(attendees.map(a => a.phone).filter(Boolean));
+
+    // ── Step 3: Build leads map ──────────────────────────────────
+    updateLoadingMsg('Extracting leads...');
+    await yieldToUI();
+
+    const leadsMap = new Map();
+    for (const row of sheetData) {
+      const le = normalizeEmail(row[colLE]);
+      const lp = normalizePhone(row[colLP]);
+      if (le || lp) {
+        const key = le || lp;
+        if (!leadsMap.has(key)) leadsMap.set(key, { email: le, phone: lp });
+      }
+    }
+
+    // ── Step 4: Check each lead against presence sets ────────────
+    updateLoadingMsg(`Checking ${leadsMap.size} leads against checkpoints...`);
+    await yieldToUI();
+
+    resultData = [];
+    let li = 0;
+    for (const lead of leadsMap.values()) {
+      const attendance = cpEmailSets.map((emailSet, ci) => {
+        return (lead.email && emailSet.has(lead.email)) ||
+               (lead.phone && cpPhoneSets[ci].has(lead.phone));
+      });
+
+      const hasMatch = (lead.email && allEmails.has(lead.email)) ||
+                       (lead.phone && allPhones.has(lead.phone));
+
+      const presentCount = attendance.filter(Boolean).length;
+      const pct = Math.round(presentCount / checkpoints.length * 100);
+
+      resultData.push({ email: lead.email, phone: lead.phone, attendance, hasMatch, presentCount, pct });
+
+      li++;
+      if (li % 500 === 0) {
+        updateLoadingMsg(`Checking leads... ${li}/${leadsMap.size}`);
+        await yieldToUI();
+      }
+    }
+
+    renderResults();
+    showStatus(`<span class="ok">✓ Done</span> — ${leadsMap.size} leads · ${attendees.length} attendee rows · ${checkpoints.length} checkpoints`);
+  } catch(err) {
+    showStatus(`<span style="color:var(--red)">Error: ${err.message}</span>`);
+    console.error(err);
+  }
+  document.getElementById('loading').classList.remove('visible');
+}
+
+const PAGE_SIZE = 100;
+let currentPage = 0;
+let filteredData = [];
+
+function renderResults() {
+  const total = resultData.length;
+  const matched = resultData.filter(r => r.hasMatch).length;
+  const unmatched = total - matched;
+  const avgPct = total ? Math.round(resultData.reduce((s,r) => s + r.pct, 0) / total) : 0;
+
+  document.getElementById('statLeads').textContent = total;
+  document.getElementById('statMatched').textContent = matched;
+  document.getElementById('statUnmatched').textContent = unmatched;
+  document.getElementById('statCheckpoints').textContent = checkpoints.length;
+  document.getElementById('statAvgPct').textContent = avgPct + '%';
+  document.getElementById('statsRow').style.display = 'grid';
+
+  const thead = document.getElementById('tableHead');
+  thead.innerHTML = `<tr>
+    <th>#</th>
+    <th>Lead Email</th>
+    <th>Lead Phone</th>
+    <th>Match</th>
+    <th>Present %</th>
+    ${checkpoints.map(cp => `<th class="checkpoint-col">${cp.display}</th>`).join('')}
+  </tr>`;
+
+  document.getElementById('resultsSection').classList.add('visible');
+  document.getElementById('exportBtn').style.display = 'inline-block';
+  activeFilter = 'all';
+  document.getElementById('filterAll').classList.add('active');
+  currentPage = 0;
+  applyFilterAndRender();
+}
+
+function applyFilterAndRender() {
+  filteredData = resultData;
+  if (activeFilter === 'matched')   filteredData = filteredData.filter(r => r.hasMatch);
+  if (activeFilter === 'unmatched') filteredData = filteredData.filter(r => !r.hasMatch);
+  if (searchTerm) {
+    const s = searchTerm.toLowerCase();
+    filteredData = filteredData.filter(r => r.email.includes(s) || r.phone.includes(s));
+  }
+  currentPage = 0;
+  renderPage();
+}
+
+function renderPage() {
+  const total = filteredData.length;
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  if (currentPage >= totalPages) currentPage = totalPages - 1;
+
+  const start = currentPage * PAGE_SIZE;
+  const end   = Math.min(start + PAGE_SIZE, total);
+  const pageRows = filteredData.slice(start, end);
+
+  document.getElementById('resultCount').textContent = `(${total} of ${resultData.length})`;
+
+  const tbody = document.getElementById('tableBody');
+  tbody.innerHTML = pageRows.map((r, i) => {
+    const globalIdx = start + i + 1;
+    const pctClass = r.pct >= 70 ? '' : r.pct >= 30 ? 'mid' : 'low';
+    const dots = r.hasMatch
+      ? r.attendance.map(p => `<td class="checkpoint-cell"><span class="${p ? 'dot-yes' : 'dot-no'}"></span></td>`).join('')
+      : checkpoints.map(() => `<td class="checkpoint-cell"><span class="dot-na"></span></td>`).join('');
+    return `<tr>
+      <td style="color:var(--muted)">${globalIdx}</td>
+      <td>${r.email || '<span style="color:var(--muted)">—</span>'}</td>
+      <td>${r.phone || '<span style="color:var(--muted)">—</span>'}</td>
+      <td>${r.hasMatch ? '<span style="color:var(--green);font-size:10px">✓ YES</span>' : '<span class="no-match-badge">✗ NO</span>'}</td>
+      <td>${r.hasMatch ? `<div class="pct-bar"><div class="pct-track"><div class="pct-fill ${pctClass}" style="width:${r.pct}%"></div></div><span>${r.pct}%</span></div>` : '<span style="color:var(--muted);font-size:10px">N/A</span>'}</td>
+      ${dots}
+    </tr>`;
+  }).join('');
+
+  // Pagination controls
+  let pager = document.getElementById('pagerBar');
+  if (!pager) {
+    pager = document.createElement('div');
+    pager.id = 'pagerBar';
+    pager.style.cssText = 'display:flex;align-items:center;gap:10px;margin-top:12px;font-size:12px;color:var(--muted);flex-wrap:wrap;';
+    document.getElementById('resultsSection').appendChild(pager);
+  }
+  pager.innerHTML = `
+    <button class="filter-btn" onclick="goPage(0)" ${currentPage===0?'disabled':''}>«</button>
+    <button class="filter-btn" onclick="goPage(${currentPage-1})" ${currentPage===0?'disabled':''}>‹ Prev</button>
+    <span>Page <strong style="color:var(--text)">${currentPage+1}</strong> of <strong style="color:var(--text)">${totalPages}</strong> &nbsp;·&nbsp; rows ${start+1}–${end} of ${total}</span>
+    <button class="filter-btn" onclick="goPage(${currentPage+1})" ${currentPage>=totalPages-1?'disabled':''}>Next ›</button>
+    <button class="filter-btn" onclick="goPage(${totalPages-1})" ${currentPage>=totalPages-1?'disabled':''}>»</button>
+    <span style="margin-left:8px;color:var(--muted);font-size:10px">↑ Export CSV gets ALL rows</span>
+  `;
+}
+
+function goPage(p) {
+  const totalPages = Math.ceil(filteredData.length / PAGE_SIZE);
+  currentPage = Math.max(0, Math.min(p, totalPages - 1));
+  renderPage();
+  document.getElementById('resultsSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function renderTableBody() { applyFilterAndRender(); }
+
+function setFilter(f) {
+  activeFilter = f;
+  ['filterAll','filterMatched','filterUnmatched'].forEach(id => document.getElementById(id).classList.remove('active'));
+  document.getElementById('filter' + f.charAt(0).toUpperCase() + f.slice(1)).classList.add('active');
+  applyFilterAndRender();
+}
+
+function filterTable() {
+  searchTerm = document.getElementById('searchInput').value.trim().toLowerCase();
+  applyFilterAndRender();
+}
+
+// ── CSV Export ────────────────────────────────────────────────────
+function exportCSV() {
+  const rows = [
+    ['Lead Email', 'Lead Phone', 'Match Found', 'Present %', ...checkpoints.map(c => c.display)],
+    ...resultData.map(r => [
+      r.email, r.phone,
+      r.hasMatch ? 'Yes' : 'No',
+      r.hasMatch ? r.pct + '%' : 'N/A',
+      ...(r.hasMatch ? r.attendance.map(p => p ? 'Yes' : 'No') : checkpoints.map(() => 'N/A'))
+    ])
+  ];
+
+  const csv = '\uFEFF' + rows.map(r => r.map(c => `"${String(c).replace(/"/g,'""')}"`).join(',')).join('\r\n');
+  try {
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'attendance_report.csv';
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => { URL.revokeObjectURL(url); document.body.removeChild(a); }, 1000);
+  } catch(e) {
+    // Fallback for local file:// — chunk into smaller download
+    const a = document.createElement('a');
+    a.href = 'data:text/csv;charset=utf-8,' + encodeURIComponent(csv.slice(0, 1500000));
+    a.download = 'attendance_report_partial.csv';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    alert('File too large for browser download. Exported first ~10k rows. Use a server or open via VS Code Live Server for full export.');
+  }
+}
+</script>
+</body>
+</html>
